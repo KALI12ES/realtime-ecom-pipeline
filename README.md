@@ -1,324 +1,212 @@
+# 🛒 Real-Time Streaming Data Lake for E-Commerce Analytics
 
-    # Real-Time Streaming Data Lake for E-Commerce Analytics
+![Python](https://img.shields.io/badge/Python-3.8%2B-blue?logo=python&logoColor=white)
+![Kafka](https://img.shields.io/badge/Apache_Kafka-Streaming-black?logo=apachekafka&logoColor=white)
+![Airflow](https://img.shields.io/badge/Apache_Airflow-Orchestration-blue?logo=apacheairflow&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white)
+![Status](https://img.shields.io/badge/Status-Active-success)
 
-    End-to-end **data engineering project** that simulates an e-commerce platform emitting real-time events, ingests them via **Kafka**, writes them into a **partitioned Parquet data lake**, and builds **curated analytics tables** orchestrated with **Apache Airflow**.
+> **End-to-end Data Engineering Project:** Simulating an e-commerce platform emitting real-time events, ingesting them via Kafka into a partitioned Parquet data lake, and orchestrating analytical transformations using Apache Airflow.
+
+---
+
+## 🔍 Problem Statement
+
+Modern e-commerce platforms generate massive volumes of **clickstream and transaction events**. Business teams require immediate visibility into platform performance, but traditional batch processing often introduces too much latency.
+
+**The Goal:** Provide near real-time metrics including:
+* 💰 **Revenue Monitoring:** Sales performance by product and country.
+* 📉 **Funnel Analysis:** Conversion rates (Page View → Add to Cart → Purchase).
+* 📊 **Operational Dashboards:** Aggregated daily metrics.
 
-    > Tech focus: Kafka • Python • Parquet • Data Lake • Batch + Streaming • Airflow • Docker
+This project demonstrates a hybrid **Streaming + Batch** architecture to ingest data continuously while performing robust batch transformations for accurate reporting.
+
+---
+
+## 🧱 Architecture Overview
+
+The pipeline follows a modern **Medallion Architecture** (Raw → Curated).
 
-    ---
+```mermaid
+flowchart LR
+    subgraph Producers ["🚀 Producers"]
+        P1["Python Event Producer<br/>(Simulates User Traffic)"]
+    end
+
+    subgraph KafkaLayer ["📨 Ingestion Layer"]
+        K1[("Kafka Topic:<br/>ecom-events-raw")]
+    end
+
+    subgraph StreamProcessor ["⚡ Streaming ETL"]
+        C1["Python Consumer<br/>Kafka → Parquet"]
+    end
+
+    subgraph DataLake ["💾 Data Lake (Local/S3)"]
+        R1[/"🔴 Raw Layer<br/>(Partitioned Parquet)"/]
+        C2[/"🟢 Curated Layer<br/>(Aggregated Analytics)"/]
+    end
 
-    ## 🔍 Problem Statement
+    subgraph Analytics ["🧠 Batch Processing"]
+        A1["Pandas Transformation<br/>(Daily Revenue & Funnel)"]
+    end
+
+    subgraph Orchestration ["⏱️ Orchestration"]
+        D1[("Airflow DAG:<br/>ecommerce_analytics")]
+    end
 
-    Modern e-commerce platforms generate large volumes of **clickstream and transaction events**.  
-    Business teams need **near real-time metrics** such as:
-
-    - Revenue by product/country
-    - Funnel conversion: page_view → add_to_cart → purchase
-    - Basic aggregates for dashboards
-
-    This project demonstrates how a Data Engineer can design and implement a **streaming + batch** pipeline to serve those analytics.
-
-    ---
-
-    ## 🧱 Architecture Overview
-
-    ```mermaid
-    flowchart LR
-        subgraph Producers
-            P1[Python Event Producer<br/>(Simulated E-Com Events)]
-        end
-
-        subgraph KafkaLayer[Kafka Cluster]
-            K1[(Topic: ecom-events-raw)]
-        end
-
-        subgraph StreamProcessor[Streaming Ingestion]
-            C1[Python Consumer<br/>Kafka → Parquet]
-        end
-
-        subgraph DataLake[Parquet Data Lake]
-            R1[/Raw Layer<br/>data/raw/ecom_events/]
-            C2[/Curated Layer<br/>data/curated/]
-        end
-
-        subgraph Analytics[Batch Analytics]
-            A1[aggregate_metrics.py<br/>(Daily Revenue & Funnel)]
-        end
-
-        subgraph Orchestration[Airflow]
-            D1[(DAG: ecommerce_analytics_pipeline)]
-        end
-
-        P1 --> K1
-        K1 --> C1
-        C1 --> R1
-        R1 --> A1
-        A1 --> C2
-        D1 --> A1
-    ```
-
-    **Flow:**
+    P1 -->|JSON Events| K1
+    K1 -->|Stream Read| C1
+    C1 -->|Write Partitioned| R1
+    D1 -.->|Trigger Daily| A1
+    R1 -->|Read Raw| A1
+    A1 -->|Write Aggregated| C2
+```
+
+### Data Flow
+1.  **Ingestion:** The **Producer** simulates user behavior (page views, cart actions, purchases) and pushes JSON events to **Kafka**.
+2.  **Streaming ETL:** A **Consumer** service continuously reads from Kafka, validates schema, and writes data to the **Raw Layer** (Parquet files partitioned by `event_date`).
+3.  **Batch Transformation:** An **Airflow DAG** triggers a daily job.
+4.  **Analytics:** Python scripts aggregate the raw data to produce the **Curated Layer** (Daily Revenue & Funnel Metrics).
+
+---
+
+## ✨ Key Features
+
+* **Real-time Ingestion:** High-throughput event handling using Apache Kafka.
+* **Optimized Storage:** Uses **Parquet** (columnar storage) with date-based partitioning for efficient querying.
+* **Data Lake Architecture:** Clear separation between immutable **Raw Data** and business-ready **Curated Data**.
+* **Automated Orchestration:** **Apache Airflow** manages dependency resolution, retries, and scheduling.
+* **Containerized Environment:** Fully Dockerized setup (Zookeeper, Kafka, Airflow) for consistent deployment.
 
-    1. **Producer** simulates page views / add-to-cart / purchase events.
-    2. Events are pushed into **Kafka** topic `ecom-events-raw`.
-    3. A Python **streaming consumer** reads from Kafka and writes **partitioned Parquet**:
-       - `data/raw/ecom_events/event_date=YYYY-MM-DD/*.parquet`
-    4. A batch analytics job builds:
-       - `daily_product_revenue.parquet`
-       - `daily_funnel_metrics.parquet`
-    5. **Airflow DAG** (`ecommerce_analytics_pipeline`) orchestrates the batch job on a schedule.
-
-    ---
-
-    ## ✨ Key Features
-
-    - **Real-time event ingestion** using Kafka and a Python producer.
-    - **Streaming consumer** that:
-      - Reads Kafka messages continuously.
-      - Normalizes and validates event payloads.
-      - Writes partitioned **Parquet** files by `event_date`.
-    - **Data Lake layout** with clearly separated **raw** and **curated** layers.
-    - **Batch analytics** job that computes:
-      - Daily revenue per product & country.
-      - Daily funnel counts (page_view / add_to_cart / purchase).
-    - **Airflow orchestration**:
-      - DAG triggers the analytics job on a schedule.
-      - UI to monitor runs and logs.
-    - Designed for **local dev** but architected so it can be migrated to cloud / big data stack.
-
-    ---
-
-    ## 🛠 Tech Stack
-
-    - **Languages:** Python, SQL (for analytics queries)
-    - **Streaming / Messaging:** Apache Kafka
-    - **Data Processing:** Python (pandas), batch-style analytics
-    - **Storage:** Local Parquet files (data lake layout)
-    - **Orchestration:** Apache Airflow (SequentialExecutor, SQLite metadata for dev)
-    - **Containerization:** Docker, Docker Compose
-
-    ---
-
-    ## 📁 Repository Structure
-
-    ```bash
-    realtime-ecom-pipeline/
-    ├─ producer/
-    │  └─ event_producer.py          # Simulated e-commerce event generator
-    ├─ consumer/
-    │  └─ stream_to_parquet.py       # Kafka → Parquet streaming ingestion
-    ├─ airflow/
-    │  ├─ dags/
-    │  │  ├─ ecom_analytics_dag.py   # Main analytics DAG
-    │  │  └─ test_dag_yas.py         # Simple test DAG
-    │  ├─ analytics/
-    │  │  └─ aggregate_metrics.py    # Batch analytics for curated tables
-    │  ├─ logs/
-    │  └─ plugins/
-    ├─ data/
-    │  ├─ raw/                       # Raw partitioned events (created at runtime)
-    │  └─ curated/                   # Curated analytics tables (created at runtime)
-    ├─ docker-compose.yml
-    ├─ requirements.txt
-    └─ README.md
-    ```
-
-    ---
-
-    ## 🚀 Getting Started
-
-    ### 1. Prerequisites
-
-    - **OS:** Windows / Linux / macOS
-    - **Docker Desktop** installed & running
-    - **Python** ≥ 3.8
-    - **Git** (optional, for cloning)
-
-    ### 2. Clone & Setup
-
-    ```bash
-    git clone <your-repo-url> realtime-ecom-pipeline
-    cd realtime-ecom-pipeline
-
-    # create and activate venv (Windows example)
-    python -m venv venv
-    venv\\Scripts\\activate
-
-    # install Python dependencies
-    pip install -r requirements.txt
-    ```
-
-    Example `requirements.txt`:
-
-    ```txt
-    kafka-python
-    pandas
-    pyarrow
-    ```
-
-    (You can add `apache-airflow` if you want to run Airflow directly on host, but the project is set up to run Airflow via Docker.)
-
-    ---
-
-    ### 3. Start Infrastructure (Kafka + Airflow)
-
-    ```bash
-    # from repo root
-    docker compose up -d
-    ```
-
-    This starts:
-
-    - Zookeeper  
-    - Kafka broker  
-    - Airflow webserver + scheduler (dev mode)
-
-    Check services:
-
-    ```bash
-    docker compose ps
-    ```
-
-    ---
-
-    ### 4. Start Real-Time Event Producer
-
-    In a new terminal (with venv activated):
-
-    ```bash
-    cd realtime-ecom-pipeline
-    venv\\Scripts\\activate
-
-    python -m producer.event_producer
-    ```
-
-    You should see events like:
-
-    ```text
-    Producing events to topic 'ecom-events-raw'...
-    Sent: {'event_type': 'page_view', 'user_id': 'U123', ...}
-    ```
-
-    ---
-
-    ### 5. Start Streaming Consumer (Kafka → Parquet)
-
-    In **another** terminal:
-
-    ```bash
-    cd realtime-ecom-pipeline
-    venv\\Scripts\\activate
-
-    python consumer\\stream_to_parquet.py
-    ```
-
-    You’ll see logs like:
-
-    ```text
-    Consuming from topic 'ecom-events-raw'...
-    Writing 500 records to data/raw/ecom_events/event_date=2025-12-07/batch_....parquet
-    ```
-
-    Check the data lake:
-
-    ```bash
-    dir data\\raw\\ecom_events
-    ```
-
-    ---
-
-    ### 6. Run Batch Analytics Job (Curated Tables)
-
-    You can run this manually or via Airflow.
-
-    Manual run:
-
-    ```bash
-    cd realtime-ecom-pipeline
-    venv\\Scripts\\activate
-
-    python airflow\\analytics\\aggregate_metrics.py
-    ```
-
-    Outputs:
-
-    - `data/curated/daily_product_revenue.parquet`
-    - `data/curated/daily_funnel_metrics.parquet`
-
-    Example inspection:
-
-    ```python
-    import pandas as pd
-
-    rev = pd.read_parquet("data/curated/daily_product_revenue.parquet")
-    print(rev.head())
-
-    funnel = pd.read_parquet("data/curated/daily_funnel_metrics.parquet")
-    print(funnel.head())
-    ```
-
-    ---
-
-    ### 7. Airflow UI
-
-    - Open: http://localhost:8080  
-    - Login:  
-      - **username:** `admin`  
-      - **password:** `admin`
-
-    You’ll see:
-
-    - `ecommerce_analytics_pipeline` DAG (hourly schedule)  
-    - `yas_test_dag` (simple test DAG)
-
-    You can trigger the DAG manually with the ▶️ button for demo purposes.
-
-    > Note: For this dev setup, Airflow uses **SQLite** + **SequentialExecutor**.  
-    > In a production deployment, this can be migrated to **PostgreSQL + CeleryExecutor/KubernetesExecutor**.
-
-    ---
-
-    ## 📊 Curated Outputs
-
-    ### `daily_product_revenue.parquet`
-
-    Columns:
-
-    - `event_date`
-    - `product_id`
-    - `country`
-    - `total_revenue`
-    - `total_quantity`
-    - `order_count`
-
-    ### `daily_funnel_metrics.parquet`
-
-    Columns:
-
-    - `event_date`
-    - `count_page_view`
-    - `count_add_to_cart`
-    - `count_purchase`
-
-    These tables are ready for BI tools / dashboards.
-
-    ---
-
-    ## 🔮 Possible Extensions
-
-    - Replace local Parquet storage with **S3 / GCS** object storage.
-    - Load curated tables into **BigQuery**, **Snowflake**, or **Redshift**.
-    - Add **dbt** for modeling and documentation.
-    - Add **Grafana / Metabase** dashboard on top of curated tables.
-    - Introduce schema registry (Avro / Protobuf) and stricter data contracts.
-
-    ---
-
-    ## 🧑‍💻 Author
-
-    **Yaswanth Reddy Narravula**  
-    Data Engineer / Backend Engineer  
-    - LinkedIn: https://linkedin.com/in/yaswanth-reddy-2b1328215  
-    - GitHub: https://github.com/KALI12ES
-    """)
-
+---
+
+## 🛠 Tech Stack
+
+| Component | Technology | Use Case |
+| :--- | :--- | :--- |
+| **Language** | Python 3.8+ | Core logic, producers, consumers, analytics |
+| **Streaming** | Apache Kafka | Message broker for real-time decoupling |
+| **Orchestration** | Apache Airflow | Scheduling batch analytics jobs |
+| **Storage** | Parquet | Columnar file format for Data Lake |
+| **Infrastructure** | Docker & Compose | Container orchestration |
+| **Processing** | Pandas / PyArrow | Data manipulation and aggregation |
+
+---
+
+## 📁 Repository Structure
+
+```bash
+realtime-ecom-pipeline/
+├── airflow/
+│   ├── dags/                  # Airflow DAG definitions
+│   │   └── ecom_analytics_dag.py
+│   └── analytics/             # Batch transformation logic
+│       └── aggregate_metrics.py
+├── consumer/
+│   └── stream_to_parquet.py   # Kafka Consumer (Stream -> Lake)
+├── producer/
+│   └── event_producer.py      # Event Generator (Source)
+├── data/
+│   ├── raw/                   # Landing zone for partitioned events
+│   └── curated/               # Gold layer for reporting
+├── docker-compose.yml         # Infrastructure setup
+├── requirements.txt           # Python dependencies
+└── README.md
+```
+
+---
+
+## 🚀 Getting Started
+
+### 1. Prerequisites
+* **Docker Desktop** (running)
+* **Python 3.8+**
+* **Git**
+
+### 2. Setup Environment
+Clone the repository and set up a virtual environment:
+
+```bash
+git clone [https://github.com/KALI12ES/realtime-ecom-pipeline.git](https://github.com/KALI12ES/realtime-ecom-pipeline.git)
+cd realtime-ecom-pipeline
+
+# Windows
+python -m venv venv
+venv\Scripts\activate
+
+# Mac/Linux
+python3 -m venv venv
+source venv/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+### 3. Launch Infrastructure
+Start Kafka, Zookeeper, and Airflow using Docker Compose:
+
+```bash
+docker compose up -d
+```
+*Wait a few moments for the services to initialize.*
+
+### 4. Run the Pipeline
+
+**Step A: Start the Data Producer**
+Simulates users visiting the site.
+```bash
+python -m producer.event_producer
+```
+
+**Step B: Start the Stream Consumer**
+In a new terminal, start listening to Kafka and writing to the Data Lake.
+```bash
+python consumer/stream_to_parquet.py
+```
+*You will see parquet files appearing in `data/raw/`.*
+
+**Step C: Trigger Analytics (Airflow)**
+1.  Open Airflow at [http://localhost:8080](http://localhost:8080).
+2.  Login: `admin` / `admin`.
+3.  Find `ecommerce_analytics_pipeline` and toggle it **ON**.
+4.  Click the **Trigger DAG** (▶️) button to run the analytics immediately.
+
+---
+
+## 📊 Data Models (Curated)
+
+After the pipeline runs, the following tables are available in `data/curated/`:
+
+**1. Daily Product Revenue (`daily_product_revenue.parquet`)**
+| Column | Description |
+| :--- | :--- |
+| `event_date` | Date of transaction |
+| `product_id` | Unique Product ID |
+| `total_revenue` | Sum of sales amount |
+| `order_count` | Number of unique transactions |
+
+**2. Daily Funnel Metrics (`daily_funnel_metrics.parquet`)**
+| Column | Description |
+| :--- | :--- |
+| `event_date` | Date of activity |
+| `count_page_view` | Total Page Views |
+| `count_add_to_cart` | Total Cart Additions |
+| `count_purchase` | Total Completed Purchases |
+
+---
+
+## 🔮 Future Roadmap
+- [ ] Migrate local storage to **AWS S3** or **Google Cloud Storage**.
+- [ ] Implement **Spark Streaming** for higher throughput processing.
+- [ ] Add **Great Expectations** for data quality checks.
+- [ ] Visualize curated data using **Metabase** or **Grafana**.
+
+---
+
+## 🧑‍💻 Author
+
+**Yaswanth**
+*Software Engineer | Backend & Data Engineering*
+
+* [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=flat&logo=linkedin)](https://linkedin.com/in/yaswanth-reddy-2b1328215)
+* [![GitHub](https://img.shields.io/badge/GitHub-Follow-black?style=flat&logo=github)](https://github.com/KALI12ES)
