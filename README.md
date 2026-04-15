@@ -208,5 +208,5 @@ After the pipeline runs, the following tables are available in `data/curated/`:
 **Yaswanth**
 *Software Engineer | Backend & Data Engineering*
 
-* [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=flat&logo=linkedin)](https://linkedin.com/in/yaswanth-reddy-2b1328215)
+* [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=flat&logo=linkedin)](https://www.linkedin.com/in/yaswanth-reddy-narravula-dataengineer/)
 * [![GitHub](https://img.shields.io/badge/GitHub-Follow-black?style=flat&logo=github)](https://github.com/KALI12ES)
